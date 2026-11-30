@@ -250,7 +250,12 @@ def main():
                 values=[source['id'],'profit','2',source['text'],'USD','millions','','','Synthetic reference']
                 for col,value in enumerate(values,3):
                     cell=book['Labels'].cell(5,col,value);cell.data_type='s'
-                book['Cases']['C5']='labelled';buffer=io.BytesIO();book.save(buffer);book.close()
+                book['Cases']['C5']='labelled';buffer=io.BytesIO();book.save(buffer)
+                raw=buffer.getvalue()
+                # The old fixture used "2" from source "120": now assert that refusal.
+                rejected=client.post('/api/v1/lab/exchange/imports',files={'file':('labels.xlsx',raw)})
+                assert rejected.status_code==422,rejected.text
+                book['Labels']['E5']='120';buffer=io.BytesIO();book.save(buffer);book.close()
                 raw=buffer.getvalue()
                 with ThreadPoolExecutor(max_workers=3) as pool:
                     imports=list(pool.map(lambda _:client.post('/api/v1/lab/exchange/imports',files={'file':('labels.xlsx',raw)}),range(3)))
@@ -263,7 +268,7 @@ def main():
                 assert all(r.status_code==200 for r in confirmed),[r.text for r in confirmed]
                 assert len({r.json()['id'] for r in confirmed})==1 and confirmed[0].json()['revision']==2
                 assert client.get(import_url+'/original').content==raw
-                print('Workbook PostgreSQL PASS: concurrent import and confirmation deduplication, immutable revision and retained XLSX.')
+                print('Workbook PostgreSQL PASS: partial number rejected, concurrent import and confirmation deduplication, immutable revision and retained XLSX.')
                 with ThreadPoolExecutor(max_workers=3) as pool:
                     lab_experiments=list(pool.map(lambda _:client.post('/api/v1/lab/experiments',json={'dataset_id':lab_dataset}),range(3)))
                 assert all(r.status_code==201 for r in lab_experiments),[r.text for r in lab_experiments]

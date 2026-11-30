@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from goldenstock.auth import authenticate,audit
 from goldenstock.models import LabDataset,LabExchange,LabImport
 from goldenstock.ai_lab import (CaseRequest,owned,scheduling_lock,prepare_case,checked_dataset,
-    check_split,save_dataset,dataset_view)
-from goldenstock.lab_scoring import encode,digest
+    check_split,save_dataset,dataset_view,require_current_policy)
+from goldenstock.lab_scoring import encode,digest,POLICY
 from goldenstock.lab_workbook import FORMAT,MAX_BYTES,export_workbook,parse_book,labels_from_book
 
 router=APIRouter(prefix='/api/v1/lab/exchange')
@@ -60,7 +60,7 @@ def live_check(db,actor,payload):
 
 
 def save_draft(db,actor,title,kind,split,cases,parent=None):
-    payload=dict(format=FORMAT,title=title.strip(),kind=kind,split=split,cases=cases,
+    payload=dict(format=FORMAT,policy=POLICY,title=title.strip(),kind=kind,split=split,cases=cases,
         parent_id=parent.id if parent else None,parent_hash=parent.fingerprint if parent else None,
         parent_revision=parent.revision if parent else None)
     if not payload['title']: raise HTTPException(422,'Title required')
@@ -142,11 +142,14 @@ async def import_preview(request:Request):
         sha=hashlib.sha256(content).hexdigest()
         previous=db.scalar(select(LabImport).where(LabImport.exchange_id==row.id,LabImport.sha256==sha))
         if previous:
-            if not previous.dataset_id: live_check(db,actor,payload)
+            if not previous.dataset_id:
+                require_current_policy(payload);require_current_policy(checked_import(previous,row))
+                live_check(db,actor,payload)
             return dict(id=previous.id)
+        require_current_policy(payload)
         live_check(db,actor,payload)
         cases=labels_from_book(parsed,row,payload)
-        candidate=dict(exchange_id=row.id,manifest_sha256=row.fingerprint,kind=payload['kind'],split=payload['split'],cases=cases)
+        candidate=dict(policy=POLICY,exchange_id=row.id,manifest_sha256=row.fingerprint,kind=payload['kind'],split=payload['split'],cases=cases)
         imported=LabImport(org_id=actor.org_id,owner_id=actor.id,exchange_id=row.id,sha256=sha,original=content,
             candidate=encode(candidate),candidate_hash=digest(candidate))
         db.add(imported);db.flush();audit(db,actor,'lab.import.previewed',imported.id,sha)
@@ -169,7 +172,9 @@ def import_detail(key:str,request:Request):
         payload=checked(exchange);candidate=checked_import(row,exchange)
         conflict=None
         if not row.dataset_id:
-            try: live_check(db,actor,payload)
+            try:
+                require_current_policy(payload);require_current_policy(candidate)
+                live_check(db,actor,payload)
             except HTTPException as exc: conflict=exc.detail
         return dict(id=row.id,exchange_id=exchange.id,title=payload['title'],kind=payload['kind'],split=payload['split'],
             candidate_hash=row.candidate_hash,source_sha256=row.sha256,dataset_id=row.dataset_id,
@@ -195,6 +200,7 @@ def confirm(key:str,data:ConfirmRequest,request:Request):
         payload=checked(exchange);candidate=checked_import(row,exchange)
         if data.candidate_hash!=row.candidate_hash: raise HTTPException(409,'Preview changed; reload before confirming')
         if row.dataset_id: return dataset_view(owned(db,LabDataset,row.dataset_id,actor),True)
+        require_current_policy(payload);require_current_policy(candidate)
         parent=live_check(db,actor,payload)
         # Re-parse the retained original so preview storage cannot bypass field validation.
         cases=labels_from_book(parse_book(row.original),exchange,payload)

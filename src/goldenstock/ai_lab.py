@@ -13,7 +13,7 @@ from goldenstock.models import (LabDataset,LabExperiment,LabAnnotation,LabSource
 from goldenstock.documents import authorized_job
 from goldenstock.inference import PROFILES,inference_spec,InferenceError
 from goldenstock.knowledge import pack,retrieve
-from goldenstock.lab_scoring import encode,digest,validate_reference,counts,aggregate,POLICY
+from goldenstock.lab_scoring import encode,digest,validate_reference,counts,aggregate,POLICY,LEGACY_POLICY,READABLE_POLICIES
 from goldenstock.ai_resources import PENDING,choose_device,history as device_history
 
 router=APIRouter(prefix='/api/v1/lab')
@@ -104,8 +104,13 @@ def dataset_view(row,full=False):
 def checked_dataset(row):
     payload=json.loads(row.payload)
     if digest(payload)!=row.fingerprint: raise HTTPException(409,'Dataset checksum mismatch')
-    if payload.get('policy')!=POLICY: raise HTTPException(409,'Dataset policy version unavailable')
+    if payload.get('policy') not in READABLE_POLICIES: raise HTTPException(409,'Dataset policy version unavailable')
     return payload
+
+
+def require_current_policy(payload):
+    if payload.get('policy')!=POLICY:
+        raise HTTPException(409,'Historical validation policy: review a new reference revision before running models')
 
 
 @router.post('/datasets',status_code=201)
@@ -142,6 +147,8 @@ def check_split(db,actor,split,cases,*,register=False):
 
 def save_dataset(db,actor,title,kind,split,cases,parent=None):
     """Shared immutable save after the caller has validated labels and human confirmation."""
+    for case in cases:
+        case['expected']=validate_reference(kind,case['expected'],case['evidence'])
     payload=dict(policy=POLICY,kind=kind,split=split,cases=cases);fingerprint=digest(payload)
     previous=db.scalar(select(LabDataset).where(LabDataset.owner_id==actor.id,LabDataset.fingerprint==fingerprint))
     if previous: return previous
@@ -176,6 +183,7 @@ def create_experiment(data:ExperimentRequest,request:Request):
     with Session(request.app.state.engine) as db,db.begin():
         scheduling_lock(db)
         source=owned(db,LabDataset,data.dataset_id,actor);payload=checked_dataset(source)
+        require_current_policy(payload)
         specs=[inference_spec(source.kind,p) for p in sorted(data.profiles)]
         fingerprint=digest(dict(dataset=source.fingerprint,specs=specs,policy=POLICY))
         old=db.scalar(select(LabExperiment).where(LabExperiment.owner_id==actor.id,LabExperiment.fingerprint==fingerprint))
@@ -191,7 +199,7 @@ def create_experiment(data:ExperimentRequest,request:Request):
         for variant,spec in enumerate(specs,start=1):
             for index,case in enumerate(payload['cases']):
                 # Labels are deliberately absent from AIRun input.
-                frozen=dict(evidence=case['evidence'],lab_spec=spec,lab_kind=source.kind,lab_experiment=row.id,lab_input_hash=case['input_hash'])
+                frozen=dict(evidence=case['evidence'],lab_spec=spec,lab_kind=source.kind,lab_policy=POLICY,lab_experiment=row.id,lab_input_hash=case['input_hash'])
                 run=AIRun(org_id=actor.org_id,owner_id=actor.id,company_id=case['company_id'],kind='lab_'+source.kind,
                     profile=spec['profile'],input=encode(frozen),fingerprint=digest(dict(experiment=row.id,case=index,spec=spec)))
                 db.add(run);db.flush()
@@ -207,12 +215,12 @@ def checked_manifest(db,row,actor):
     source=owned(db,LabDataset,row.dataset_id,actor)
     payload=checked_dataset(source)
     if digest(manifest)!=row.manifest_hash or manifest['dataset_hash']!=source.fingerprint: raise HTTPException(409,'Experiment checksum mismatch')
-    if manifest.get('policy')!=POLICY: raise HTTPException(409,'Scoring policy version unavailable')
+    if manifest.get('policy')!=payload['policy']: raise HTTPException(409,'Scoring policy version mismatch')
     pairs=[]
     for entry in manifest['entries']:
         run=owned(db,AIRun,entry['run_id'],actor)
         frozen=json.loads(run.input);case=payload['cases'][entry['case']]
-        if (frozen.get('lab_spec')!=entry['spec'] or run.profile!=entry['spec']['profile'] or
+        if (frozen.get('lab_policy',LEGACY_POLICY)!=payload['policy'] or frozen.get('lab_spec')!=entry['spec'] or run.profile!=entry['spec']['profile'] or
             run.kind!='lab_'+source.kind or frozen.get('lab_experiment')!=row.id or
             digest(frozen['evidence'])!=entry['input_hash'] or entry['input_hash']!=case['input_hash']):
             raise HTTPException(409,'Run input checksum mismatch')
@@ -231,6 +239,7 @@ def annotation_view(a):
 def experiment_view(db,row,actor):
     source,payload,pairs=checked_manifest(db,row,actor)
     output=dict(id=row.id,dataset=dataset_view(source),revealed=row.revealed,created=row.created,
+        policy=payload['policy'],historical_policy=payload['policy']!=POLICY,
         manifest_hash=row.manifest_hash if row.revealed else None,runs=[],comparison=[],quality_target_confirmed=False)
     grouped={}
     for entry,run in pairs:
@@ -246,14 +255,14 @@ def experiment_view(db,row,actor):
             case=payload['cases'][entry['case']]
             if run.state=='succeeded':
                 group['succeeded']+=1
-                group['rows'].append(counts(source.kind,case['expected'],result,case['evidence']))
+                group['rows'].append(counts(source.kind,case['expected'],result,case['evidence'],policy=payload['policy']))
                 if isinstance(result.get('seconds'),(int,float)): group['seconds'].append(result['seconds'])
                 if isinstance(result.get('tokens'),int): group['tokens'].append(result['tokens'])
                 group['human_correct']+=int(bool(history) and history[-1].verdict=='correct')
             else:
                 group['failed']+=1
                 # Failures/abstentions count as missed references, never vanish from recall.
-                group['rows'].append(counts(source.kind,case['expected'],{},case['evidence']))
+                group['rows'].append(counts(source.kind,case['expected'],{},case['evidence'],policy=payload['policy']))
         output['runs'].append(item)
     for variant,g in grouped.items():
         output['comparison'].append(dict(variant=variant,profile=g['profile'],metrics=aggregate(g['rows']),
@@ -301,8 +310,9 @@ def control(key:str,action:str,request:Request):
     with Session(request.app.state.engine) as db,db.begin():
         scheduling_lock(db)
         row=owned(db,LabExperiment,key,actor,True)
-        _,_,pairs=checked_manifest(db,row,actor)
+        _,payload,pairs=checked_manifest(db,row,actor)
         if row.revealed: raise HTTPException(409,'Revealed experiments are immutable')
+        if action in {'retry','use-cpu','check-gpu'}: require_current_policy(payload)
         if action=='reveal':
             for _,run in pairs:
                 if run.state in PENDING or run.lease_until>time.time(): raise HTTPException(409,'Wait for all variants to finish')
@@ -327,6 +337,6 @@ def control(key:str,action:str,request:Request):
 
 
 def validate_lab_input(payload,profile):
-    if (payload.get('lab_spec')!=inference_spec(payload['lab_kind'],profile) or
+    if (payload.get('lab_policy')!=POLICY or payload.get('lab_spec')!=inference_spec(payload['lab_kind'],profile) or
         digest(payload['evidence'])!=payload.get('lab_input_hash')):
         raise InferenceError('experiment_version_changed')

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from goldenstock.models import Job,DocumentVersion,Document,Extraction,Company
 from goldenstock.normalization import METRICS
 from goldenstock.ai_lab import datasets,dataset,experiments,experiment,prepare_case,CaseRequest
+from goldenstock.lab_scoring import POLICY
 from goldenstock.ai_resources_ui import device_choice,execution_cards
 
 
@@ -90,7 +91,10 @@ def mount_lab_ui(app):
         body=f'<h1>{e(d["title"])}</h1><p>Version {d["revision"]} · {e(d["kind"])} · {e(d["split"])}</p><p><a href="/lab">AI Lab</a> · <a href="/lab/new?parent_id={e(key)}">Create a revised reference</a> · <a href="/api/v1/lab/datasets/{e(key)}">Reference receipt (JSON)</a></p>'
         body+='<div class="notice">Compare the two installed Qwen profiles in one sequential queue. Reviewers see anonymous variants until all successful answers have been judged. Holdout can be consumed by one configuration only.</div>'
         body+=form('/api/v1/lab/exchange/datasets/'+key,'Export labels to XLSX').replace('<form ','<form data-lab-exchange="true" ',1)
-        body+=form('/api/v1/lab/experiments','Compare local models',hidden('dataset_id',key)).replace('<form ','<form data-lab-experiment="true" ',1)
+        if d['snapshot']['policy']!=POLICY:
+            body+='<div class="notice">Historical reference: numbers were checked under earlier rules. Review and save a revised reference before running models. Consumed holdout sources remain locked.</div>'
+        else:
+            body+=form('/api/v1/lab/experiments','Compare local models',hidden('dataset_id',key)).replace('<form ','<form data-lab-experiment="true" ',1)
         for n,case in enumerate(d['snapshot']['cases']):
             body+=f'<h2>Case {n+1}</h2>'+sources(case)+'<details><summary>Saved reference labels</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+e(json.dumps(case['expected'],indent=2))+'</pre></details>'
         return page('Dataset',body,actor)
@@ -102,6 +106,8 @@ def mount_lab_ui(app):
         data=experiment(key,request);d=data['dataset'];snapshot=dataset(d['id'],request)['snapshot']
         body=f'<h1>{"Model comparison" if data["revealed"] else "Blind review"}</h1><p><a href="/lab">AI Lab</a> · <a href="/lab/datasets/{e(d["id"])}">{e(d["title"])} v{d["revision"]}</a> · {e(d["split"])}</p>'
         body+='<div class="notice">Technical comparison only. A real independent benchmark and the 95% target remain unconfirmed. Missing or failed answers reduce recall; unknown cost stays unknown.</div>'
+        if data['historical_policy']:
+            body+='<div class="notice">Historical scores: earlier rules could accept part of a number. These results are preserved for history and cannot establish current quality. Review a new reference revision and start a new comparison.</div>'
         if data['revealed']:
             body+='<p>Execution devices and resource attempts are now visible below. Compare timing only for runs on the same device and comparable load; CPU and GPU timings are not interchangeable.</p>'
             body+='<div class="table-wrap" tabindex="0" aria-label="Model scores, scroll horizontally for all columns"><table class="sensitivity"><caption>Scores across all cases in this dataset</caption><thead><tr><th>Model</th><th>Precision</th><th>Recall</th><th>F1</th><th>Citations</th><th>Completed / failed</th><th>Seconds</th><th>Tokens</th></tr></thead><tbody>'
@@ -114,10 +120,12 @@ def mount_lab_ui(app):
                 if d['kind']=='proposals': body+='<p>Context accuracy among matched metrics: '+e(', '.join(k+' '+pct(v) for k,v in c['metrics']['context_accuracy'].items()))+'</p>'
             body+=f'<p><a href="/api/v1/lab/experiments/{e(key)}">Download comparison receipt (JSON)</a></p>'
         else:
-            if any(r['state']=='awaiting_device' for r in data['runs']):
+            if not data['historical_policy'] and any(r['state']=='awaiting_device' for r in data['runs']):
                 body+=device_choice(f'/api/v1/lab/experiments/{key}',group=True)
             body+='<p>Reload for progress. Compare each answer with the source and reference; model identity and timing remain hidden.</p><div class="row">'
-            for action,label in [('reveal','Reveal models and scores'),('cancel','Cancel pending variants'),('retry','Retry failed variants')]: body+=form(f'/api/v1/lab/experiments/{key}/{action}',label)
+            actions=[('reveal','Reveal models and scores'),('cancel','Cancel pending variants')]
+            if not data['historical_policy']: actions.append(('retry','Retry failed variants'))
+            for action,label in actions: body+=form(f'/api/v1/lab/experiments/{key}/{action}',label)
             body+='</div>'
         for r in data['runs']:
             case=snapshot['cases'][r['case']]

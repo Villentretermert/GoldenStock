@@ -4,8 +4,11 @@ import hashlib
 import json
 from goldenstock.inference import Proposal
 from goldenstock.normalization import METRICS,number
+from goldenstock.ai_numbers import quoted_number_supported
 
-POLICY='gs021-v1'
+LEGACY_POLICY='gs021-v1'
+POLICY='gs021-v2-whole-number'
+READABLE_POLICIES={LEGACY_POLICY,POLICY}
 CONTEXT=('currency','scale','period','perimeter','definition')
 
 
@@ -42,7 +45,7 @@ def validate_reference(kind,expected,evidence):
     normalized=[];seen=set()
     for value in expected:
         p=Proposal.model_validate(value).model_dump()
-        if p['metric'] not in METRICS or p['evidence_id'] not in sources or p['quote'] not in sources[p['evidence_id']] or p['number_text'] not in p['quote']:
+        if p['metric'] not in METRICS or p['evidence_id'] not in sources or not quoted_number_supported(sources[p['evidence_id']],p['quote'],p['number_text']):
             raise ValueError('Each reference metric must quote its source and numeric token')
         key=metric_key(p)+(p.get('period'),p.get('perimeter'))
         if key in seen: raise ValueError('Duplicate reference metric')
@@ -50,7 +53,10 @@ def validate_reference(kind,expected,evidence):
     return sorted(normalized,key=encode)
 
 
-def counts(kind,expected,output,evidence):
+def counts(kind,expected,output,evidence,*,policy=POLICY):
+    if policy not in READABLE_POLICIES: raise ValueError('Scoring policy version unavailable')
+    # Old scores are reproduced only when their saved manifest explicitly says v1.
+    if policy==POLICY: expected=validate_reference(kind,expected,evidence)
     sources={e['id']:e['text'] for e in evidence}
     items=output.get('claims' if kind=='summary' else 'proposals',[])
     remaining=list(expected)
@@ -58,6 +64,13 @@ def counts(kind,expected,output,evidence):
         context_matched={k:0 for k in CONTEXT},context_total=0)
     for item in items:
         citation=item.get('evidence_id') in sources and bool(item.get('quote')) and item['quote'] in sources[item['evidence_id']]
+        if policy==POLICY and kind=='proposals':
+            try:
+                metric_key(item)
+                citation=citation and quoted_number_supported(sources[item['evidence_id']],item['quote'],item['number_text'])
+            except (ValueError,TypeError,KeyError,ArithmeticError):
+                citation=False
+            if not citation: continue  # Still included in predicted, never in matched.
         result['citations']+=int(citation)
         candidates=[ref for ref in remaining if (item.get('evidence_id')==ref if kind=='summary' else metric_key(item)==metric_key(ref))]
         # Match duplicate values one-to-one, preferring the closest labelled context.

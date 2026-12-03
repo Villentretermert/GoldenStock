@@ -6,7 +6,7 @@ import {slides as content} from '../assets/project_overview_content.mjs';
 const slides=process.env.GS_LAYOUT_PROOF==='1'?[content[0],content[1],content[2],content[5],content[31],content[54]]:content;
 const review=JSON.parse(await fs.readFile('assets/project_review.json','utf8'));
 const root=process.cwd(),build=path.join(root,review.build_dir,'deck');
-const finalPath=path.join(root,'deliverables',process.env.GS_DECK_NAME||`GoldenStock-Project-Overview-${review.artifact_tag||review.date}-final.pptx`);
+const finalPath=path.join(root,'deliverables',process.env.GS_DECK_NAME||review.deck_name||`GoldenStock-Project-Overview-${review.artifact_tag||review.date}-final.pptx`);
 try{
  let next=0,completed=0;
  async function renderNext(){

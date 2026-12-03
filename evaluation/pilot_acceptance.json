@@ -1,5 +1,5 @@
 {
-  "policy": "gs024-v2",
+  "policy": "gs024-v3-corpus",
   "candidate_commit": "66f723ef000d29cf104006a7e7f5563884ed9a22",
   "as_of": "2026-12-03",
   "open_critical_defects": 0,
@@ -37,7 +37,7 @@
     {
       "id": "source_coverage",
       "status": "pending",
-      "note": "30 official originals across three foreign issuers: 24 working extractions and six reserved originals. Analyst confirmation of periods, metrics and English Russian-issuer gaps is pending. On 2026-11-08 the user deferred native PPTX to a separate later example; this does not reduce the 30/500 corpus or 6/100 holdout requirements."
+      "note": "Corpus v2: 36 official originals across three foreign issuers: 30 working extractions and six unchanged reserved originals. The earlier 24+6 interpretation was corrected on 2026-12-03 to match the user-confirmed 30 working documents / 500 facts plus separate holdout >=6 documents / 100 facts. Six added English PDFs belong to existing working families; repeated facts do not increase independent sample size. Analyst confirmation of periods, metrics and English Russian-issuer gaps is pending. Native PPTX remains deferred to a separate later example."
     },
     {
       "id": "real_company_journey",
@@ -47,7 +47,7 @@
     {
       "id": "ai_quality",
       "status": "pending",
-      "note": "At corpus freeze, zero of 500 expected human labels are approved. Six private candidate documents need at least 100 reviewed holdout facts after exposure checks. Historical GS-030 diagnostics left currency/scale/period and sometimes context citations empty. GS-004 context v3-schema now fills the explicit synthetic header, preserves missing fields and primary context; ambiguous headers/years are rejected. These prompts were developed on the synthetic probes and are not independent quality measurements. Semantic applicability, comparative columns and actual accuracy/precision/coverage >=95% remain pending. Whole-number and cited-context validation do not approve facts. On 2026-11-30 reference validation/scoring was fixed and versioned as gs021-v2-whole-number. On 2026-12-03 the synthetic small-profile local demo was rejected as unsupported_evidence, not accepted as a correct prediction. No real labels or held-out acceptance were created."
+      "note": "At corpus freeze, zero of 500 expected working human labels are approved; the separate holdout requires at least 100 additional labels. Six private candidate documents need at least 100 reviewed holdout facts after exposure checks. Historical GS-030 diagnostics left currency/scale/period and sometimes context citations empty. GS-004 context v3-schema now fills the explicit synthetic header, preserves missing fields and primary context; ambiguous headers/years are rejected. These prompts were developed on the synthetic probes and are not independent quality measurements. Semantic applicability, comparative columns and actual accuracy/precision/coverage >=95% remain pending. Whole-number and cited-context validation do not approve facts. On 2026-11-30 reference validation/scoring was fixed and versioned as gs021-v2-whole-number. On 2026-12-03 the synthetic small-profile local demo was rejected as unsupported_evidence, not accepted as a correct prediction. No real labels or held-out acceptance were created."
     },
     {
       "id": "remote_access",

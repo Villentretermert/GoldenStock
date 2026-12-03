@@ -6,12 +6,12 @@
 
 Итоговые файлы в локальной папке `deliverables/`:
 
-- `GoldenStock-Project-Overview-2026-12-03-reviewed-final.pptx` — 84 слайда, 38 нативных таблиц, редактируемые схемы, учебные экраны и заметки с источниками.
-- `GoldenStock-Project-Overview-2026-12-03-reviewed-final.pdf` — 84 страницы с закладками; растровая копия для просмотра. Редактируемый оригинал — PPTX.
+- `GoldenStock-Project-Overview-2026-12-03-complete-final.pptx` — 84 слайда, 38 нативных таблиц, редактируемые схемы, учебные экраны и заметки с источниками.
+- `GoldenStock-Project-Overview-2026-12-03-complete-final.pdf` — 84 страницы с закладками; растровая копия для просмотра. Редактируемый оригинал — PPTX.
 - `GoldenStock-Project-Demo-2026-12-03-reviewed.mp4` — около семи минут реального интерфейса, 26 глав, 1600×1000, H.264 / 8 кадров/с, русские подписи, без звука.
 - `GoldenStock-Project-Demo-2026-12-03-reviewed.html` — автономный проигрыватель с главами. Оставьте HTML и MP4 рядом.
 
-[Текст слайдов](PROJECT_OVERVIEW_2026-12-03.md), [словарь 40 таблиц](DATA_DICTIONARY_2026-12-03.md), [описание записи](PROJECT_DEMO.md), [действия пользователя](USER_ACTIONS.md). Прежние файлы 24 ноября сохранены как история; текущий обзор учитывает исправление AI Lab от 30 ноября. Черновики без `reviewed` не являются итоговыми файлами.
+[Текст слайдов](PROJECT_OVERVIEW_2026-12-03.md), [словарь 40 таблиц](DATA_DICTIONARY_2026-12-03.md), [описание записи](PROJECT_DEMO.md), [действия пользователя](USER_ACTIONS.md). Прежние файлы 24 ноября сохранены как история; текущий обзор учитывает исправление AI Lab от 30 ноября. Последний обзор `complete-final` также учитывает корпус v2: 30 рабочих + шесть отдельных резервных документов. Видео сохраняет имя `reviewed`; предыдущие обзоры остаются историей.
 
 ## Порядок просмотра
 
@@ -40,6 +40,6 @@
 
 Видео полностью декодируется FFmpeg; кадры всех глав извлекаются для просмотра. Chrome проверяет длительность, каждый переход, мобильную ширину и JS-ошибки. Квитанции — в `.build-review-2026-12-03/`. Медиа, реальные данные, протоколы, базы и секреты остаются локальными.
 
-Для пересборки укажите `GS_RUNTIME_ROOT` по bundled runtime и `GS_PRESENTATIONS_SKILL` на установленную папку Presentations. Дата, кандидат, build-папка и уникальное имя `artifact_tag` находятся в `assets/project_review.json`. Итоговые файлы не перезаписываются.
+Для пересборки укажите `GS_RUNTIME_ROOT` по bundled runtime и `GS_PRESENTATIONS_SKILL` на установленную папку Presentations. Дата, кандидат, build-папка и уникальные имена `deck_name` и `artifact_tag` находятся в `assets/project_review.json`. Итоговые файлы не перезаписываются.
 
 Запустите `scripts/build_project_overview.mjs` через Node из runtime. Нужны локальные изображения `design/previews/`, которых нет в публичном checkout. `render_project_overview.mjs` запускает по два независимых `render_project_slide.mjs`, PDF создаётся ReportLab и проверяется PDFium. Для словаря в PowerShell задайте `$env:PYTHONPATH='src'` и запустите `.venv/Scripts/python.exe scripts/document_schema.py`: БД не читается. Для видео — [инструкция записи](PROJECT_DEMO.md).

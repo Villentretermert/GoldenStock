@@ -95,7 +95,7 @@ for(let i=0;i<slides.length;i++){
  }
 }
 const candidate=path.join(build,'candidate.pptx');await(await PresentationFile.exportPptx(p)).save(candidate);
-const finalPath=path.join(out,process.env.GS_DECK_NAME||`GoldenStock-Project-Overview-${review.artifact_tag||review.date}-final.pptx`);
+const finalPath=path.join(out,process.env.GS_DECK_NAME||review.deck_name||`GoldenStock-Project-Overview-${review.artifact_tag||review.date}-final.pptx`);
 const result=await finalizePresentation({workspaceDir:root,candidatePath:candidate,finalPath,
  requestedSlideCount:slides.length,
  sourcePresentationPath:path.join(root,review.source_deck),

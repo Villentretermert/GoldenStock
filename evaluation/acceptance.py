@@ -20,7 +20,7 @@ GATES = {
     'daily_workload': ('operator', 'real'),
     'fund_signoff': ('owner', 'real'),
 }
-POLICY = 'gs024-v2'
+POLICY = 'gs024-v3-corpus'
 
 
 def nonempty(value):
@@ -42,6 +42,7 @@ def assess(record):
         raise ValueError('Every known gate must occur exactly once')
     blockers = []
     quality = None
+    corpus = None
     update_measurement = None
     for row in rows:
         key = row['id']
@@ -57,6 +58,19 @@ def assess(record):
             raise ValueError('Missing evidence reference or reviewer: ' + key)
         if row.get('candidate_commit') != record['candidate_commit']:
             raise ValueError('Evidence belongs to another candidate: ' + key)
+        if key == 'source_coverage':
+            corpus = row.get('corpus')
+            if not isinstance(corpus, dict):
+                raise ValueError('Separate working and holdout corpus counts are required')
+            minimums = dict(development_documents=30, development_facts=500,
+                            holdout_documents=6, holdout_facts=100)
+            if any(type(corpus.get(name)) is not int or corpus[name] < 0 for name in minimums):
+                raise ValueError('Corpus counts must be nonnegative integers')
+            # Counts refer to accepted human facts, never raw parser elements.
+            confirmations = ('human_reviewed', 'families_separated', 'duplicates_excluded')
+            if (any(corpus[name] < minimum for name, minimum in minimums.items())
+                    or any(corpus.get(name) is not True for name in confirmations)):
+                blockers.append(key)
         if key == 'daily_workload':
             # A narrative signoff cannot substitute for the measured update workflow.
             update_measurement = assess_update(row.get('update_benchmark'), record['candidate_commit'])
@@ -76,7 +90,7 @@ def assess(record):
             n, good, answered, emitted, documents = (m[name] for name in names)
             if not 0 <= good <= answered <= n or good > emitted or answered > emitted:
                 raise ValueError('Inconsistent quality counts')
-            # Provisional minimums must be ratified by the fund before signoff.
+            # User-confirmed minimums; actual evidence still needs analyst signoff.
             quality = dict(accuracy=good / n if n else None,
                            precision=good / emitted if emitted else None,
                            coverage=answered / n if n else None,
@@ -87,6 +101,10 @@ def assess(record):
                     or good * 100 < n * 95 or good * 100 < emitted * 95
                     or answered * 100 < n * 95):
                 blockers.append(key)
+    if corpus is not None and quality is not None:
+        if (quality['documents'] > corpus['holdout_documents']
+                or quality['expected'] > corpus['holdout_facts']):
+            raise ValueError('Quality sample exceeds the separately reviewed holdout corpus')
     defects = record.get('open_critical_defects')
     if type(defects) is not int or defects < 0:
         raise ValueError('Critical defect count must be a nonnegative integer')
@@ -95,6 +113,7 @@ def assess(record):
     return dict(policy=POLICY, candidate_commit=record['candidate_commit'], as_of=record['as_of'],
                 decision='NO-GO' if blockers else 'GO', blockers=blockers, quality=quality,
                 update_measurement=update_measurement,
+                corpus=corpus,
                 scope='Offline evidence review; operator and fund retain release authority')
 
 

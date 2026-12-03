@@ -14,12 +14,13 @@ def main() -> None:
     output = presentation.with_suffix('.pdf')
     if output.exists():
         raise SystemExit('Choose a new final filename; existing PDF is preserved.')
-    build = root / '.build-overview' / 'deck'
+    review=json.loads((root/'assets/project_review.json').read_text(encoding='utf-8'))
+    build = root / review['build_dir'] / 'deck'
     index = json.loads((build / 'slide-index.json').read_text(encoding='utf-8'))
     document = canvas.Canvas(str(output), pagesize=(1200, 675), pageCompression=1)
-    document.setTitle('GoldenStock — полный обзор проекта, 24 ноября 2026')
+    document.setTitle('GoldenStock — полный обзор проекта, '+review['date_label'])
     document.setAuthor('GoldenStock')
-    document.setSubject('76-slide viewing copy. Editable source: companion PPTX.')
+    document.setSubject(f'{len(index)}-slide viewing copy. Editable source: companion PPTX.')
     for entry in index:
         number = entry['slide']
         image = build / f'slide-{number:02d}.png'
@@ -31,7 +32,7 @@ def main() -> None:
     document.save()
     # Validate every page with an independent PDF renderer.
     pdf = pdfium.PdfDocument(str(output))
-    assert len(pdf) == len(index) == 76
+    assert len(pdf) == len(index)
     checks = []
     for number, page in enumerate(pdf, 1):
         bitmap = page.render(scale=4 / 3)

@@ -1,7 +1,7 @@
 {
   "policy": "gs024-v2",
-  "candidate_commit": "0a389bb9e30f091443a422ab2afcffdf75d96720",
-  "as_of": "2026-11-24",
+  "candidate_commit": "66f723ef000d29cf104006a7e7f5563884ed9a22",
+  "as_of": "2026-12-03",
   "open_critical_defects": 0,
   "gates": [
     {
@@ -10,9 +10,9 @@
       "method": "automated",
       "data_kind": "synthetic",
       "reviewer": "GitHub Actions",
-      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/45416508431",
-      "candidate_commit": "0a389bb9e30f091443a422ab2afcffdf75d96720",
-      "note": "Published candidate Linux CI: 499 passed, 1 skipped, one Starlette TestClient deprecation warning. Separate Docker OCR, PostgreSQL concurrency and isolation passed. Context prompt/schema and source checks reject invented, uncited or conflicting fields, preserve singular/plural source scale spelling and fence frozen context batches. Local integration: 132 tests, then 25 targeted after singular-scale support. Qwen3 4B synthetic probes: four expected answers and two protective rejections, not six correct gold labels. Chrome section flow and 15 baseline scenarios passed; explicit USD/million/2025 and context citation observed. No real quality acceptance is implied."
+      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/46337899710",
+      "candidate_commit": "66f723ef000d29cf104006a7e7f5563884ed9a22",
+      "note": "Published candidate CI: 526 passed / 1 skipped; separate Docker OCR, PostgreSQL concurrency and isolation passed. AI Lab references and scoring use gs021-v2-whole-number. Legacy runs remain historical; new runs require a validated current revision. No real quality acceptance is implied."
     },
     {
       "id": "five_company_journey",
@@ -20,8 +20,8 @@
       "method": "automated",
       "data_kind": "synthetic",
       "reviewer": "GitHub Actions",
-      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/45416508431",
-      "candidate_commit": "0a389bb9e30f091443a422ab2afcffdf75d96720",
+      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/46337899710",
+      "candidate_commit": "66f723ef000d29cf104006a7e7f5563884ed9a22",
       "note": "Candidate CI passed the existing five synthetic PDF journeys through parser, review, snapshot, calculation, valuation and three exports. Actual JPMorgan/HSBC/Nu methodology and Office acceptance remain pending."
     },
     {
@@ -30,8 +30,8 @@
       "method": "automated",
       "data_kind": "synthetic",
       "reviewer": "GitHub Actions",
-      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/45416508431",
-      "candidate_commit": "0a389bb9e30f091443a422ab2afcffdf75d96720",
+      "reference": "https://github.com/Villentretermert/GoldenStock/actions/runs/46337899710",
+      "candidate_commit": "66f723ef000d29cf104006a7e7f5563884ed9a22",
       "note": "Candidate CI restored schema 0022, 41 tables and six files in a clean Docker project. Fifteen HTTPS sessions, original PDF, template, workbook map, publications, SEC history, reviewed synthetic knowledge, lab exchange, AI batch/attempts and PDF resume passed. Damaged-source backup and nonempty restore destination were rejected. This is not external-medium or field acceptance."
     },
     {
@@ -47,7 +47,7 @@
     {
       "id": "ai_quality",
       "status": "pending",
-      "note": "At corpus freeze, zero of 500 expected human labels are approved. Six private candidate documents need at least 100 reviewed holdout facts after exposure checks. Historical GS-030 diagnostics left currency/scale/period and sometimes context citations empty. GS-004 context v3-schema now fills the explicit synthetic header, preserves missing fields and primary context; ambiguous headers/years are rejected. These prompts were developed on the synthetic probes and are not independent quality measurements. Semantic applicability, comparative columns and actual accuracy/precision/coverage >=95% remain pending. Whole-number and cited-context validation do not approve facts."
+      "note": "At corpus freeze, zero of 500 expected human labels are approved. Six private candidate documents need at least 100 reviewed holdout facts after exposure checks. Historical GS-030 diagnostics left currency/scale/period and sometimes context citations empty. GS-004 context v3-schema now fills the explicit synthetic header, preserves missing fields and primary context; ambiguous headers/years are rejected. These prompts were developed on the synthetic probes and are not independent quality measurements. Semantic applicability, comparative columns and actual accuracy/precision/coverage >=95% remain pending. Whole-number and cited-context validation do not approve facts. On 2026-11-30 reference validation/scoring was fixed and versioned as gs021-v2-whole-number. On 2026-12-03 the synthetic small-profile local demo was rejected as unsupported_evidence, not accepted as a correct prediction. No real labels or held-out acceptance were created."
     },
     {
       "id": "remote_access",

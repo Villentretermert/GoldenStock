@@ -11,6 +11,7 @@ import io
 from check_browser import DOCKER, SEED, REVOKE
 from extraction_fixtures import simple_pdf
 from workbook_fixture import synthetic_workbook
+from workspace_runtime import runtime_root
 
 
 def compact_demo_sections():
@@ -32,10 +33,11 @@ def compact_demo_sections():
 
 def main():
     root = Path.cwd()
-    build = root / '.build-overview'
+    metadata=json.loads((root/'assets/project_review.json').read_text(encoding='utf-8'))
+    build = root / metadata['build_dir']
     build.mkdir(exist_ok=True)
-    runtime = Path(os.environ['GS_RUNTIME_ROOT'])
-    binary = next((build / 'media-runtime/imageio_ffmpeg/binaries').glob('ffmpeg-*.exe'))
+    runtime = runtime_root()
+    binary = next((root / '.build-overview/media-runtime/imageio_ffmpeg/binaries').glob('ffmpeg-*.exe'))
     login = 'demo_' + secrets.token_hex(5)
     password = secrets.token_urlsafe(32)
     identity = json.dumps(dict(login=login, password=password))

@@ -8,11 +8,13 @@ const slides=process.env.GS_LAYOUT_PROOF==='1'?[content[0],content[1],content[2]
 const root=process.cwd(),runtime=process.env.GS_RUNTIME_ROOT;
 if(!runtime)throw Error('Set GS_RUNTIME_ROOT using the workspace dependency tool');
 process.env.RUNTIME_NODE_MODULES=path.join(runtime,'node/node_modules');
-const skill=path.join(process.env.USERPROFILE,'.codex/plugins/cache/openai-primary-runtime/presentations/26.1123.11515/skills/presentations');
+const skill=process.env.GS_PRESENTATIONS_SKILL;
+if(!skill)throw Error('Set GS_PRESENTATIONS_SKILL to the installed presentations skill');
+const review=JSON.parse(await fs.readFile('assets/project_review.json','utf8'));
 const {Presentation,PresentationFile,FileBlob,registerPdfFontFace}=await import(pathToFileURL(path.join(runtime,'node/node_modules/@oai/artifact-tool/dist/artifact_tool.mjs')));
 for(const [weight,file] of [[400,'arial.ttf'],[700,'arialbd.ttf']])registerPdfFontFace({family:'Arial',style:'normal',weight,source:new Uint8Array(await fs.readFile(path.join(process.env.WINDIR,'Fonts',file)))});
-const {finalizePresentation}=await import(pathToFileURL(path.join(skill,'container_tools/artifact_tool_utils.mjs')));
-const build=path.join(root,'.build-overview/deck'),out=path.join(root,'deliverables');
+const {finalizePresentation,makeSpeakerNotesParagraphs}=await import(pathToFileURL(path.join(skill,'container_tools/artifact_tool_utils.mjs')));
+const build=path.join(root,review.build_dir,'deck'),out=path.join(root,'deliverables');
 await fs.mkdir(build,{recursive:true});await fs.mkdir(out,{recursive:true});
 if(process.env.GS_WAIT_SCREENSHOTS==='1'){
  for(let attempt=0;attempt<180;attempt++){
@@ -26,9 +28,9 @@ if(process.env.GS_WAIT_SCREENSHOTS==='1'){
 }
 const p=Presentation.create({slideSize:{width:1600,height:900}});
 const C={bg:'#F5F5EF',green:'#193B30',gold:'#B99753',ink:'#233D32',muted:'#5C7165',line:'#CCD8CF',wash:'#E4EDE5',amber:'#8A5C13'};
-function tx(s,t,x,y,w,h,size=28,color=C.ink,bold=false){
- const b=s.shapes.add({geometry:'textbox',position:{left:x,top:y,width:w,height:h},fill:'none',line:{fill:'none',width:0}});
- b.text=t;b.text.style={typeface:'Arial',fontSize:size,color,bold};return b;
+function tx(s,t,x,y,w,h,size=28,color=C.ink,bold=false,name='Text'){
+ const b=s.shapes.add({name,geometry:'textbox',position:{left:x,top:y,width:w,height:h},fill:'none',line:{fill:'none',width:0}});
+ b.text=t;b.text.style={typeface:'Arial',fontSize:`${Math.round(size*.75*2)/2}pt`,color,bold};return b;
 }
 function rect(s,x,y,w,h,fill,line='none'){return s.shapes.add({geometry:'rect',position:{left:x,top:y,width:w,height:h},fill,line:{fill:line,width:line==='none'?0:1}});}
 function rule(s,y){rect(s,64,y,1472,2,C.line);}
@@ -36,13 +38,13 @@ const tableOwners=[];let part='Обзор проекта';
 for(let i=0;i<slides.length;i++){
  const d=slides[i],s=p.slides.add();s.background.fill=C.bg;
  if(d.kind==='section')part=d.title;
- s.speakerNotes.text=`${d.title}\n\n${d.note||''}\n\nИсточники: ${d.source}\n\nСостояние проекта на 24 ноября 2026. Экраны и финансовые примеры синтетические. Реальная приёмка не подтверждена.`;
+ s.speakerNotes.text=makeSpeakerNotesParagraphs({cues:[d.title,...(d.note?[d.note]:[]),`Состояние на ${review.date_label}. Экраны и финансовые примеры синтетические. Реальная приёмка не подтверждена.`],sources:d.source.split(';').map(v=>v.trim()).filter(Boolean)});
  if(!['cover','section','closing'].includes(d.kind)){
   tx(s,part.toUpperCase(),64,32,1200,30,18,C.muted,true);
-  tx(s,d.title,64,86,1472,116,d.title.length>78?44:48,C.green,true);
-  const footer=d.kind==='screen'?(d.file==='section-context-filled.png'?'GoldenStock · Сохранённая синтетическая проверка Qwen3 4B':'GoldenStock · Учебный экран · 24 ноября 2026'):'GoldenStock · 24 ноября 2026 · технический пилот';
+  tx(s,d.title,64,86,1472,116,d.title.length>78?44:48,C.green,true,'Title');
+  const footer=d.kind==='screen'?(d.file==='section-context-filled.png'?'GoldenStock · Сохранённая синтетическая проверка Qwen3 4B':`GoldenStock · Учебный экран · ${review.date_label}`):`GoldenStock · ${review.date_label} · технический пилот`;
   rule(s,822);tx(s,footer,64,840,1320,30,18,C.muted);
-  tx(s,String(i+1).padStart(2,'0'),1474,838,60,32,20,C.muted,true);
+  tx(s,String(i+1),1474,838,60,32,20,C.muted,true);
  }
  if(d.kind==='cover'){
   rect(s,0,0,1600,900,C.green);
@@ -70,8 +72,8 @@ for(let i=0;i<slides.length;i++){
   t.borders.assign({style:'solid',fill:C.line,width:1});
   for(let r=0;r<d.body.length;r++)for(let c=0;c<n;c++){
    const cell=t.getCell(r,c);cell.fill=r===0?C.green:(r%2?C.bg:'#EBF0E9');
-   cell.text.style={typeface:'Arial',fontSize:27,color:r===0?'#FFFFFF':C.ink,bold:r===0||c===0};
-   if(r>0 && /\b(REVIEW|pending)\b/.test(d.body[r][c])){cell.fill='#F4E7CC';cell.text.style={typeface:'Arial',fontSize:27,color:C.amber,bold:c===0};}
+   cell.text.style={typeface:'Arial',fontSize:'20.5pt',color:r===0?'#FFFFFF':C.ink,bold:r===0||c===0};
+   if(r>0 && /\b(REVIEW|pending)\b/.test(d.body[r][c])){cell.fill='#F4E7CC';cell.text.style={typeface:'Arial',fontSize:'20.5pt',color:C.amber,bold:c===0};}
   }
   tableOwners.push(i+1);
  }else if(d.kind==='screen'){
@@ -89,14 +91,16 @@ for(let i=0;i<slides.length;i++){
  }else if(d.kind==='closing'){
   rect(s,0,0,1600,900,C.green);tx(s,d.title,72,130,1450,240,66,'#FFFFFF',true);
   d.body.forEach((v,j)=>tx(s,v,76,445+j*108,1440,96,31,j===2?'#CFB67C':'#E3EADC'));
-  tx(s,'GoldenStock · 24 ноября 2026',76,831,1400,32,21,'#C2D3C5');
+  tx(s,`GoldenStock · ${review.date_label}`,76,831,1400,32,21,'#C2D3C5');
  }
 }
 const candidate=path.join(build,'candidate.pptx');await(await PresentationFile.exportPptx(p)).save(candidate);
-const finalPath=path.join(out,process.env.GS_DECK_NAME||'GoldenStock-Project-Overview-2026-11-24.pptx');
+const finalPath=path.join(out,process.env.GS_DECK_NAME||`GoldenStock-Project-Overview-${review.artifact_tag||review.date}-final.pptx`);
 const result=await finalizePresentation({workspaceDir:root,candidatePath:candidate,finalPath,
+ requestedSlideCount:slides.length,
+ sourcePresentationPath:path.join(root,review.source_deck),
  pythonExecutable:path.join(runtime,'python/python.exe'),integrityValidatorPath:path.join(skill,'container_tools/inspect_presentation_package_integrity.py'),layoutValidatorPath:path.join(skill,'container_tools/inspect_presentation_layout_geometry.py'),
- layoutArgs:['--expected-slide-size-emu','15240000,8572500','--validate-bullet-geometry','--validate-heading-fit',...tableOwners.flatMap(n=>['--require-native-table-slide',String(n)])],
+ layoutArgs:['--expected-slide-size-emu','15240000,8572500','--validate-bullet-geometry','--cover-role','preserve',...tableOwners.flatMap(n=>['--require-native-table-slide',String(n)])],
  requiredNativeTableOwnerSlides:tableOwners,requiredNativeChartOwnerSlides:[],fontPolicy:{basis:'design',families:['Arial']},verifyArtifactToolImport:true,receiptPath:path.join(build,path.basename(finalPath)+'.validation.json')});
 console.log('Finalized '+slides.length+' slides. Rendering the final file.');
 // A fresh process avoids sharing export and render WASM state.

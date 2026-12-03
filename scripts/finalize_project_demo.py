@@ -13,11 +13,12 @@ def timestamp(seconds):
 
 def main():
     root = Path.cwd()
-    build = root / '.build-overview'
+    review=json.loads((root/'assets/project_review.json').read_text(encoding='utf-8'))
+    build = root / review['build_dir']
     output = root / 'deliverables'
     data = json.loads((build / 'demo-chapters.json').read_text(encoding='utf-8'))
-    video = output / 'GoldenStock-Project-Demo-2026-11-24.mp4'
-    ffmpeg = next((build / 'media-runtime/imageio_ffmpeg/binaries').glob('ffmpeg-*.exe'))
+    video = output / f"GoldenStock-Project-Demo-{review.get('artifact_tag',review['date'])}.mp4"
+    ffmpeg = next((root / '.build-overview/media-runtime/imageio_ffmpeg/binaries').glob('ffmpeg-*.exe'))
     # Decode the complete finished stream, not just the first frame or container header.
     check = subprocess.run([str(ffmpeg), '-v', 'error', '-i', str(video), '-f', 'null', '-'],
                            capture_output=True, text=True)
@@ -46,28 +47,35 @@ header{{padding:24px 4vw}}h1{{margin:0 0 8px}}p{{margin:6px 0}}main{{display:gri
 video{{width:100%;background:#193b30;border:1px solid #ccd8cf}}nav{{max-height:72vh;overflow:auto}}button{{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #ccd8cf;padding:13px;background:transparent;color:inherit;cursor:pointer;font:inherit}}button:hover,button:focus{{background:#e0eade}}time{{font-weight:bold;color:#8a5c13}}
 @media(max-width:900px){{main{{display:block}}nav{{max-height:none}}}}
 </style><header><h1>GoldenStock: визуальное видеодемо</h1>
-<p>Реальный локальный интерфейс · 24 ноября 2026 · {timestamp(actual)} · {len(data['chapters'])} глав</p>
+<p>Реальный локальный интерфейс · {review['date_label']} · {timestamp(actual)} · {len(data['chapters'])} глав</p>
 <p>Учебный кабинет и синтетические числа. Русские пояснения в кадре, без звуковой дорожки.</p>
 <p>Данные подготовлены перед записью. В кадре выполняются публикация структуры, replay и скачивание трёх экспортов.</p></header>
 <main><section><video id="tour" controls preload="metadata" src="{video.name}"></video>
 <p>Для автономного просмотра оставьте этот HTML и MP4 в одной папке. Главы справа перемещают запись к нужному экрану.</p>
 <p>32/36 задач завершены технически. Реальные 95%, десятиминутное обновление и полевая приёмка остаются открытыми.</p></section><nav aria-label="Главы видеодемо">{buttons}</nav></main>
 <script>document.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{{const v=document.getElementById('tour');v.currentTime=Number(b.dataset.time);v.play();}});</script></html>'''
-    (output / 'GoldenStock-Project-Demo-2026-11-24.html').write_text(player, encoding='utf-8')
+    player_path=video.with_suffix('.html')
+    if player_path.exists(): raise RuntimeError('Existing player is preserved; choose a new date/output.')
+    player_path.write_text(player, encoding='utf-8')
     chapters = ['# Видеодемо GoldenStock',
-                'Дата: 24 ноября 2026. Реальный локальный интерфейс, подготовленные синтетические данные. '
+                f"Дата: {review['date_label']}. Реальный локальный интерфейс, подготовленные синтетические данные. "
                 'Без звука, с русскими пояснениями в кадре. Настоящие финансовые факты и подписи пользователя не создавались.',
                 f'Длительность: {timestamp(actual)}. Глав: {len(data["chapters"])}.',
-                'В начале подготовки GPU admission отказал из-за резерва. Для учебного пакета явно выбран CPU. '
+                'Выбор устройства выполняет штатный контроллер ресурсов. При отказе GPU в учебном сценарии разрешён явный CPU. '
                 'Время подготовки до записи не включено в видео и не является замером десятиминутного обновления.',
                 f'Фактическое состояние ИИ в записи: `{data.get("aiState")}`; код: `{data.get("aiError") or "none"}`. '
                 'Неудачная попытка показана как отказ. Для дальнейших шагов использован отдельный заранее подготовленный '
                 'набор синтетических фактов, а не принятый результат этого ИИ-запуска.',
                 '## Навигация']
     chapters += [f'- {timestamp(c["start"])} — {c["title"]}. {c["body"]}' for c in data['chapters']]
+    if data.get('editorial_corrections'):
+        chapters += ['\n## Редакционная правка',
+                     'В reviewed-файле исправлена только поясняющая плашка главы 09: '
+                     'разрешение CPU fallback не означает фактическое устройство. '
+                     'Сохранены исходный экран приложения, отказ ИИ и временная шкала.']
     chapters += ['\n## Локальные файлы',
-                 '- `deliverables/GoldenStock-Project-Demo-2026-11-24.mp4`',
-                 '- `deliverables/GoldenStock-Project-Demo-2026-11-24.html` — автономный проигрыватель с главами.',
+                 f'- `deliverables/{video.name}`',
+                 f'- `deliverables/{player_path.name}` — автономный проигрыватель с главами.',
                  '\n## Повтор записи',
                  'Установить `GS_RUNTIME_ROOT` по bundled runtime. Для записи нужны Playwright/Chrome, '
                  'локальный Docker-стенд и FFmpeg в `.build-overview/media-runtime/imageio_ffmpeg/binaries`. '

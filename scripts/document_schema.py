@@ -1,13 +1,15 @@
 """Export code metadata only, without connecting to a database or reading records."""
 from pathlib import Path
+import json
 from goldenstock.models import Base
 
 
 def main():
+    review=json.loads(Path('assets/project_review.json').read_text(encoding='utf-8'))
     tables = sorted(Base.metadata.tables.values(), key=lambda table: table.name)
     lines = [
         '# GoldenStock: технический словарь данных\n',
-        'Срез кода на 24 ноября 2026. Источник: `src/goldenstock/models.py`.\n',
+        f"Срез кода на {review['date_label']}. Источник: `src/goldenstock/models.py`.\n",
         f'{len(tables)} прикладных таблиц. Служебная `alembic_version` учитывается отдельно.',
         'Это описание декларативной схемы, без чтения БД или пользовательских записей. '
         'Логические связи внутри JSON payload и серверные ACL не заменяются внешними ключами. '
@@ -25,7 +27,7 @@ def main():
                         if constraint.__class__.__name__ == 'UniqueConstraint')
         if unique:
             lines += ['\nУникальность: ' + '; '.join(f'`{value}`' for value in unique) + '.']
-    Path('docs/DATA_DICTIONARY_2026-11-24.md').write_text('\n'.join(lines), encoding='utf-8')
+    Path(f"docs/DATA_DICTIONARY_{review['date']}.md").write_text('\n'.join(lines), encoding='utf-8')
     print(f'Documented {len(tables)} tables from code metadata; no database access.')
 
 

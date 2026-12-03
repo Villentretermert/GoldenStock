@@ -173,8 +173,16 @@ def test_api_privacy_sharing_and_clean_copy(workspace):
 
 
 def test_stale_preview_confirmation_and_idempotence(workspace):
-    _,connect=workspace;client=connect();ident=upload(client)['id'];base='/api/v1/workbook-maps/'+ident
-    assert upload(client)['id']==ident
+    _,connect=workspace;client=connect();raw=workbook()
+    ident=upload(client,raw)['id'];base='/api/v1/workbook-maps/'+ident
+    # Retry the same artifact: a newly saved XLSX may have different ZIP timestamps.
+    assert upload(client,raw)['id']==ident
+    changed=io.BytesIO(raw)
+    with zipfile.ZipFile(changed,'a') as archive: archive.comment=b'Different artifact, identical cells'
+    response=client.post('/api/v1/workbook-maps',headers={'Idempotency-Key':'workbook-map-01'},
+        data={'title':'Synthetic workbook','parent_id':''},
+        files={'file':('model.xlsx',changed.getvalue(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')})
+    assert response.status_code==409
     assert edit(client,ident,mapping()).status_code==200
     data=client.get(base).json()
     assert edit(client,ident,mapping(definition='Changed definition')).status_code==200
